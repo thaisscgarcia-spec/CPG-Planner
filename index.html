@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planner: CPG</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --surface2: #f0efe9;
+    --border: #e2e0d8;
+    --text: #1a1916;
+    --text2: #6b6860;
+    --text3: #9e9c96;
+    --accent: #2c4a2e;
+    --accent-light: #e8f0e8;
+
+    --todo-bg: #f0efe9; --todo-text: #5a5850;
+    --inprogress-bg: #e8eef8; --inprogress-text: #2a4a82;
+    --done-bg: #e6f0e8; --done-text: #2c5c30;
+    --delayed-bg: #fdf0e6; --delayed-text: #8c4a10;
+
+    --high-bg: #fce8e8; --high-text: #8c2020;
+    --medium-bg: #fdf4e0; --medium-text: #7a5010;
+    --low-bg: #e8f4e8; --low-text: #2c5c30;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* HEADER */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 1rem; }
+  .logo { font-weight: 600; font-size: 15px; letter-spacing: -0.02em; color: var(--text); }
+  .logo span { color: var(--accent); }
+  .divider { width: 1px; height: 20px; background: var(--border); }
+  .plan-name { font-size: 13px; color: var(--text2); }
+
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+  .tabs { display: flex; gap: 2px; }
+  .tab {
+    font-size: 13px; padding: 6px 14px; border-radius: 6px; border: none;
+    background: transparent; color: var(--text2); cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-weight: 400; transition: all 0.15s;
+  }
+  .tab:hover { background: var(--surface2); color: var(--text); }
+  .tab.active { background: var(--accent); color: #fff; font-weight: 500; }
+
+  .btn-add {
+    font-size: 13px; padding: 6px 14px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif;
+    transition: all 0.15s; display: flex; align-items: center; gap: 5px;
+  }
+  .btn-add:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* TOOLBAR */
+  .toolbar {
+    padding: 1rem 2rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .toolbar input, .toolbar select {
+    font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 7px 12px;
+    border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); outline: none;
+  }
+  .toolbar input:focus, .toolbar select:focus { border-color: var(--accent); }
+  .toolbar input { width: 220px; }
+  .search-wrap { position: relative; }
+  .search-wrap svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text3); pointer-events: none; }
+  .search-wrap input { padding-left: 32px; }
+
+  /* SUMMARY */
+  .summary { display: flex; gap: 10px; padding: 0 2rem 1rem; flex-wrap: wrap; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px; min-width: 110px; }
+  .stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .stat-num { font-size: 22px; font-weight: 600; color: var(--text); font-family: 'DM Mono', monospace; }
+  .stat-num.green { color: #2c5c30; }
+  .stat-num.blue { color: #2a4a82; }
+  .stat-num.orange { color: #8c4a10; }
+
+  /* BUCKET TABS */
+  .bucket-tabs { display: flex; gap: 6px; padding: 0 2rem 0.5rem; flex-wrap: wrap; }
+  .bucket-tab {
+    font-size: 12px; padding: 5px 12px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s;
+  }
+  .bucket-tab:hover { background: var(--surface2); }
+  .bucket-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* KANBAN */
+  .kanban-wrap { overflow-x: auto; padding: 0 2rem 2rem; }
+  .col { background: var(--surface2); border-radius: 12px; padding: 12px; }
+  .col-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .col-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; }
+  .col-count {
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 1px 8px; color: var(--text2);
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+    cursor: pointer; transition: transform 0.1s, box-shadow 0.1s;
+    position: relative;
+  }
+  .card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .card:last-child { margin-bottom: 0; }
+  .card-title { font-size: 13px; line-height: 1.45; margin-bottom: 8px; color: var(--text); }
+  .card-footer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge { font-size: 10px; font-weight: 500; padding: 2px 7px; border-radius: 20px; }
+  .bucket-badge { font-size: 10px; color: var(--text3); background: var(--surface2); border: 1px solid var(--border); padding: 2px 7px; border-radius: 20px; }
+  .due-badge { font-size: 10px; color: var(--text3); }
+  .due-late { color: #8c2020 !important; font-weight: 500; }
+  .checklist-badge { font-size: 10px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .avatar { width: 20px; height: 20px; border-radius: 50%; font-size: 8px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  /* LIST VIEW */
+  .list-wrap { padding: 0 2rem 2rem; overflow-x: auto; }
+  .list-table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+  .list-table th {
+    font-size: 11px; font-weight: 600; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.06em;
+    text-align: left; padding: 10px 14px; background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+  .list-table td { padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .list-table tr:last-child td { border-bottom: none; }
+  .list-table tr:hover td { background: var(--surface2); cursor: pointer; }
+  .task-name { font-size: 13px; color: var(--text); max-width: 320px; }
+  .prog-wrap { display: flex; align-items: center; gap: 8px; }
+  .prog-bar { flex: 1; height: 5px; background: var(--surface2); border-radius: 20px; overflow: hidden; min-width: 80px; }
+  .prog-fill { height: 100%; border-radius: 20px; transition: width 0.3s; }
+  .prog-label { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; min-width: 28px; text-align: right; }
+
+  /* STATUS / PRIO colors */
+  .s-Completed { background: var(--done-bg); color: var(--done-text); }
+  .s-In-progress { background: var(--inprogress-bg); color: var(--inprogress-text); }
+  .s-Not-started { background: var(--todo-bg); color: var(--todo-text); }
+  .p-fill-Completed { background: #3a7c40; }
+  .p-fill-In-progress { background: #3a60c0; }
+  .p-fill-Not-started { background: #c8c6be; }
+  .prio-High { background: var(--high-bg); color: var(--high-text); }
+  .prio-Medium { background: var(--medium-bg); color: var(--medium-text); }
+  .prio-Low { background: var(--low-bg); color: var(--low-text); }
+
+  /* AVATAR COLORS */
+  .av-0 { background: #dce8f8; color: #2a4a82; }
+  .av-1 { background: #e8ddf8; color: #4a2a82; }
+  .av-2 { background: #d8f0e4; color: #2a5c40; }
+  .av-3 { background: #f8e8d8; color: #8c4a10; }
+  .av-4 { background: #f8d8e8; color: #8c2060; }
+  .av-5 { background: #e8f8d8; color: #4c8c20; }
+
+  .empty { text-align: center; padding: 2rem; color: var(--text3); font-size: 13px; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 500; padding: 1rem;
+    opacity: 0; pointer-events: none; transition: opacity 0.15s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border-radius: 16px; width: 100%;
+    max-width: 520px; max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    transform: translateY(12px); transition: transform 0.15s;
+    border: 1px solid var(--border);
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    padding: 20px 24px 16px; border-bottom: 1px solid var(--border); gap: 12px;
+  }
+  .modal-title-input {
+    font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600;
+    color: var(--text); border: none; outline: none; background: transparent;
+    flex: 1; line-height: 1.4; resize: none; padding: 0;
+    min-height: 24px;
+  }
+  .modal-title-input:focus { background: var(--surface2); border-radius: 6px; padding: 2px 6px; margin: -2px -6px; }
+  .modal-close {
+    width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border);
+    background: transparent; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; color: var(--text3); flex-shrink: 0; font-size: 16px;
+    transition: all 0.1s;
+  }
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+  .modal-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field-label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .field select, .field input[type="date"], .field input[type="text"] {
+    font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 12px;
+    border-radius: 8px; border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); outline: none; transition: border-color 0.15s;
+  }
+  .field select:focus, .field input:focus { border-color: var(--accent); background: var(--surface); }
+  .fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* CHECKLIST */
+  .checklist-header { display: flex; align-items: center; justify-content: space-between; }
+  .checklist-progress-bar { height: 4px; background: var(--border); border-radius: 20px; overflow: hidden; margin-bottom: 8px; }
+  .checklist-progress-fill { height: 100%; background: var(--accent); border-radius: 20px; transition: width 0.3s; }
+  .checklist-pct { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; }
+  .checklist-items { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+  .checklist-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    border-radius: 7px; background: var(--surface2); border: 1px solid var(--border);
+    transition: opacity 0.15s;
+  }
+  .checklist-item.done-item { opacity: 0.55; }
+  .checklist-item input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+  .checklist-item-text {
+    flex: 1; font-size: 13px; color: var(--text); background: transparent;
+    border: none; outline: none; font-family: 'DM Sans', sans-serif;
+    text-decoration: none;
+  }
+  .checklist-item.done-item .checklist-item-text { text-decoration: line-through; color: var(--text3); }
+  .checklist-item-text:focus { background: var(--surface); border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+  .checklist-item-rm {
+    width: 18px; height: 18px; border-radius: 4px; border: none; background: transparent;
+    cursor: pointer; color: var(--text3); font-size: 12px; display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; opacity: 0; transition: opacity 0.1s, background 0.1s;
+  }
+  .checklist-item:hover .checklist-item-rm { opacity: 1; }
+  .checklist-item-rm:hover { background: #fce8e8; color: #8c2020; }
+  .checklist-add-row { display: flex; gap: 8px; }
+  .checklist-add-input {
+    flex: 1; font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 7px 10px;
+    border-radius: 8px; border: 1px dashed var(--border); background: transparent;
+    color: var(--text); outline: none; transition: border-color 0.15s, background 0.15s;
+  }
+  .checklist-add-input:focus { border-color: var(--accent); border-style: solid; background: var(--surface2); }
+  .checklist-add-input::placeholder { color: var(--text3); }
+
+  .assignees-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+  .assignee-chip {
+    display: flex; align-items: center; gap: 5px; padding: 4px 10px 4px 6px;
+    border-radius: 20px; border: 1px solid var(--border); background: var(--surface2);
+    font-size: 12px; color: var(--text2);
+  }
+  .assignee-chip .rm {
+    width: 14px; height: 14px; border-radius: 50%; background: var(--border);
+    border: none; cursor: pointer; font-size: 10px; display: flex; align-items: center;
+    justify-content: center; color: var(--text3); padding: 0; line-height: 1;
+    transition: background 0.1s;
+  }
+  .assignee-chip .rm:hover { background: #fce8e8; color: #8c2020; }
+  .assignee-add { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  .assignee-add select { flex: 1; font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); outline: none; }
+  .btn-sm {
+    font-family: 'DM Sans', sans-serif; font-size: 12px; padding: 6px 12px;
+    border-radius: 7px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text2); cursor: pointer; transition: all 0.1s; white-space: nowrap;
+  }
+  .btn-sm:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .delayed-row { display: flex; align-items: center; gap: 10px; }
+  .toggle {
+    width: 36px; height: 20px; border-radius: 20px; background: var(--border);
+    border: none; cursor: pointer; position: relative; transition: background 0.2s; flex-shrink: 0;
+  }
+  .toggle::after {
+    content: ''; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; top: 3px; left: 3px; transition: left 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle.on::after { left: 19px; }
+  .toggle-label { font-size: 13px; color: var(--text2); }
+
+  .modal-footer {
+    padding: 14px 24px 20px; display: flex; gap: 8px; justify-content: space-between;
+    border-top: 1px solid var(--border);
+  }
+  .btn-danger { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 16px; border-radius: 8px; border: 1px solid #fce8e8; background: #fce8e8; color: #8c2020; cursor: pointer; transition: all 0.1s; }
+  .btn-danger:hover { background: #f8d0d0; }
+  .btn-save { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 20px; border-radius: 8px; border: none; background: var(--accent); color: #fff; cursor: pointer; font-weight: 500; transition: opacity 0.1s; }
+  .btn-save:hover { opacity: 0.85; }
+  .btn-cancel { font-family: 'DM Sans', sans-serif; font-size: 13px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text2); cursor: pointer; transition: all 0.1s; }
+  .btn-cancel:hover { background: var(--surface2); }
+
+  /* toast */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--text);
+    color: #fff; font-size: 13px; padding: 10px 16px; border-radius: 10px;
+    opacity: 0; transform: translateY(8px); transition: all 0.2s; z-index: 999;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">Planner <span>CPG</span></div>
+    <div class="divider"></div>
+    <div class="plan-name">Planetary Commons Group</div>
+  </div>
+  <div class="topbar-right">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('kanban')">⊞ Kanban</button>
+      <button class="tab" onclick="switchTab('list')">≡ List</button>
+    </div>
+    <button class="btn-add" onclick="openNew()">+ New task</button>
+    <button class="btn-add" onclick="loadTasks()" title="Refresh data from server" style="font-size:15px;padding:6px 10px;">↻</button>
+  </div>
+</div>
+
+<div id="summary-area" class="summary"></div>
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input type="text" id="search" placeholder="Search task..." oninput="render()" />
+  </div>
+  <select id="filter-prio" onchange="render()">
+    <option value="">All priorities</option>
+    <option value="High">High</option>
+    <option value="Medium">Medium</option>
+    <option value="Low">Low</option>
+  </select>
+  <select id="filter-status" onchange="render()">
+    <option value="">All statuses</option>
+    <option value="Not started">Not started</option>
+    <option value="In progress">In progress</option>
+    <option value="Completed">Completed</option>
+  </select>
+</div>
+
+<div class="bucket-tabs" id="bucket-tabs"></div>
+<div id="main-view"></div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="modal-overlay" onclick="overlayClick(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <textarea class="modal-title-input" id="m-title" rows="1" oninput="autoResize(this)" placeholder="Task title..."></textarea>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="fields-row">
+        <div class="field">
+          <div class="field-label">Status</div>
+          <select id="m-status">
+            <option value="Not started">Not started</option>
+            <option value="In progress">In progress</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-label">Priority</div>
+          <select id="m-prio">
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </div>
+      </div>
+      <div class="fields-row">
+        <div class="field">
+          <div class="field-label">Bucket</div>
+          <select id="m-bucket">
+            <option value="Ad hoc">Ad hoc</option>
+            <option value="Recording Session">Recording Session</option>
+            <option value="Season 2 (Editing)">Season 2 (Editing)</option>
+            <option value="Season 3 (Editing)">Season 3 (Editing)</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-label">Due date</div>
+          <input type="date" id="m-due" />
+        </div>
+      </div>
+      <div class="field">
+        <div class="checklist-header">
+          <div class="field-label">Checklist</div>
+          <span class="checklist-pct" id="m-checklist-pct"></span>
+        </div>
+        <div class="checklist-progress-bar"><div class="checklist-progress-fill" id="m-checklist-bar" style="width:0%"></div></div>
+        <div class="checklist-items" id="m-checklist-items"></div>
+        <div class="checklist-add-row">
+          <input type="text" class="checklist-add-input" id="m-checklist-new" placeholder="Add an item..." onkeydown="checklistAddKey(event)" />
+          <button class="btn-sm" onclick="checklistAdd()">Add</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">Assignees</div>
+        <div class="assignees-wrap" id="m-assignees-chips"></div>
+        <div class="assignee-add">
+          <select id="m-assignee-pick">
+            <option value="">— add person —</option>
+            <option>Emma Poulsen</option>
+            <option>Tenna Foustad Harbo</option>
+            <option>Hagen Schulz-Forberg</option>
+            <option>Freja Juul Knudsen</option>
+            <option>Sereena Yeghiazarian</option>
+            <option>Thais Campon Garcia</option>
+            <option>Gaia Zavaroni</option>
+          </select>
+          <button class="btn-sm" onclick="addAssignee()">Add</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label">Delayed?</div>
+        <div class="delayed-row">
+          <button class="toggle" id="m-delayed" onclick="toggleDelayed()"></button>
+          <span class="toggle-label" id="m-delayed-label">No</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-danger" id="btn-delete" onclick="deleteTask()">Delete task</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+        <button class="btn-save" onclick="saveTask()">Save changes</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const USERS = {
+  "Emma Poulsen": 0, "Tenna Foustad Harbo": 1, "Hagen Schulz-Forberg": 2,
+  "Freja Juul Knudsen": 3, "Sereena Yeghiazarian": 4,
+  "Thais Campon Garcia": 5, "Gaia Zavaroni": 2,
+};
+function initials(name) {
+  if (!name) return "?";
+  return name.split(" ").map(w => w[0]).join("").toUpperCase().slice(0,2);
+}
+function avClass(name) { return "av-" + ((USERS[name] ?? 0) % 6); }
+
+const BUCKETS = ["Ad hoc","Recording Session","Season 2 (Editing)","Season 3 (Editing)"];
+const PROG = {"Not started": 0, "In progress": 50, "Completed": 100};
+
+const DEFAULT_TASKS = [
+  {id:1,title:"Get a webcam for the center",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Emma Poulsen"],due:"2025-05-31",checklist:"",delayed:false},
+  {id:2,title:"Establish contact with EUI and Geneva",bucket:"Ad hoc",status:"Completed",prio:"High",assignees:["Hagen Schulz-Forberg"],due:"2025-05-20",checklist:"",delayed:false},
+  {id:3,title:"Finish appendices for meeting 23/9",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2025-09-22",checklist:"",delayed:false},
+  {id:4,title:"Book biweekly CPG meetings for rest of year",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Tenna Foustad Harbo"],due:"",checklist:"",delayed:false},
+  {id:5,title:"Vladimir Pachecho Cueva",bucket:"Season 2 (Editing)",status:"Completed",prio:"Medium",assignees:[],due:"",checklist:"",delayed:false},
+  {id:6,title:"Michael Zürn (Ep. 2)",bucket:"Season 2 (Editing)",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian"],due:"2026-02-06",checklist:"8/9",delayed:false},
+  {id:7,title:"Fabrizio Tassinari (Ep. 3)",bucket:"Season 2 (Editing)",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"2026-02-20",checklist:"7/9",delayed:false},
+  {id:8,title:"Symposium 1 (Anna Schwenk) (Ep. 4)",bucket:"Season 2 (Editing)",status:"Completed",prio:"High",assignees:["Thais Campon Garcia"],due:"2026-03-20",checklist:"7/9",delayed:false},
+  {id:9,title:"Charles A.S. Hall",bucket:"Season 3 (Editing)",status:"Completed",prio:"Medium",assignees:[],due:"",checklist:"",delayed:false},
+  {id:10,title:"Suzanne & Jason (Ep. 2)",bucket:"Season 3 (Editing)",status:"Not started",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"2026-04-28",checklist:"2/9",delayed:true},
+  {id:11,title:"Ian Manners (Ep. 6)",bucket:"Season 2 (Editing)",status:"In progress",prio:"Medium",assignees:["Sereena Yeghiazarian","Gaia Zavaroni","Thais Campon Garcia"],due:"2026-04-30",checklist:"7/9",delayed:true},
+  {id:12,title:"Jonathan Blake (Ep. 5)",bucket:"Season 2 (Editing)",status:"Completed",prio:"High",assignees:["Sereena Yeghiazarian"],due:"2026-04-13",checklist:"8/8",delayed:false},
+  {id:13,title:"William Rees (6PM)",bucket:"Recording Session",status:"Completed",prio:"High",assignees:[],due:"2026-02-24",checklist:"",delayed:false},
+  {id:14,title:"David Bollier (3PM)",bucket:"Recording Session",status:"Completed",prio:"High",assignees:[],due:"2026-02-26",checklist:"",delayed:false},
+  {id:15,title:"Ian Manners",bucket:"Recording Session",status:"Completed",prio:"High",assignees:[],due:"2026-02-19",checklist:"",delayed:false},
+  {id:16,title:"Michel Bauwens (Ep. 3)",bucket:"Season 3 (Editing)",status:"Not started",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"2026-04-29",checklist:"0/7",delayed:true},
+  {id:17,title:"William Reese (Ep. 4)",bucket:"Season 3 (Editing)",status:"Not started",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"2026-04-30",checklist:"1/8",delayed:true},
+  {id:18,title:"David Bollier (Ep. 5)",bucket:"Season 3 (Editing)",status:"Not started",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"2026-05-01",checklist:"1/8",delayed:true},
+  {id:19,title:"Setting up CPG Email at IT dep.",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Freja Juul Knudsen","Thais Campon Garcia"],due:"2026-02-05",checklist:"",delayed:false},
+  {id:20,title:"Double check Spotify for Podcasters",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"2026-02-10",checklist:"",delayed:false},
+  {id:21,title:"Revise Guest Package information",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2026-02-09",checklist:"",delayed:false},
+  {id:22,title:"Make a Zoom Recording Tryout",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Freja Juul Knudsen","Thais Campon Garcia"],due:"2026-02-04",checklist:"",delayed:false},
+  {id:23,title:"Make SoMe posts for February",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Freja Juul Knudsen","Thais Campon Garcia"],due:"2026-02-10",checklist:"",delayed:false},
+  {id:24,title:"Ask IT about special license for Zoom Webinars",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2026-02-05",checklist:"",delayed:false},
+  {id:25,title:"Print out Public lecture poster (Ian Manners)",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Freja Juul Knudsen","Thais Campon Garcia"],due:"2026-02-05",checklist:"",delayed:false},
+  {id:26,title:"Make Endnote Database Visible for CPG Members",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Hagen Schulz-Forberg"],due:"",checklist:"",delayed:false},
+  {id:27,title:"Create New Endnote Database",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"",checklist:"",delayed:false},
+  {id:28,title:"Add Macbook Zoom Guide on Guest Package",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian"],due:"",checklist:"",delayed:false},
+  {id:29,title:"Create Research Brief for S1 (Low Priority)",bucket:"Ad hoc",status:"Not started",prio:"Low",assignees:[],due:"",checklist:"",delayed:false},
+  {id:30,title:"Updated Statistics Presentation for UC Press",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2026-02-27",checklist:"",delayed:false},
+  {id:31,title:"Think of Questions for Ian (Social Media)",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Freja Juul Knudsen","Thais Campon Garcia"],due:"2026-02-19",checklist:"",delayed:false},
+  {id:32,title:"Symposium 2 (Dani Rodrik) (3PM)",bucket:"Recording Session",status:"Completed",prio:"High",assignees:[],due:"2026-03-11",checklist:"",delayed:false},
+  {id:33,title:"Revise Feb SoMe and upload to LinkedIn",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian"],due:"2026-02-12",checklist:"",delayed:false},
+  {id:34,title:"Think about SoMe content with Ian (Hagen approval)",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"2026-02-19",checklist:"",delayed:false},
+  {id:35,title:"Download Endnote on Macbooks",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:36,title:"Send out Guest packages and reminders",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2026-02-24",checklist:"",delayed:false},
+  {id:37,title:"Test out Webinar",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Freja Juul Knudsen","Thais Campon Garcia"],due:"2026-02-17",checklist:"",delayed:false},
+  {id:38,title:"Noa Lodeizen & Karin Müller (3PM)",bucket:"Recording Session",status:"Completed",prio:"High",assignees:[],due:"2026-03-13",checklist:"",delayed:false},
+  {id:39,title:"Torange Khonsari (3PM)",bucket:"Recording Session",status:"Completed",prio:"High",assignees:[],due:"2026-04-29",checklist:"",delayed:false},
+  {id:40,title:"Make Templates for New Intro Colors",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"2026-03-10",checklist:"",delayed:false},
+  {id:41,title:"Symposium 2 - Dani Rodrik (Ep. 7)",bucket:"Season 2 (Editing)",status:"Completed",prio:"Medium",assignees:[],due:"2026-05-07",checklist:"8/9",delayed:false},
+  {id:42,title:"Send out Guest Reminders to Symposium 2",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2026-03-10",checklist:"",delayed:false},
+  {id:43,title:"Spotify For Creators",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:44,title:"Send out Guest Package to Torange",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"2026-03-18",checklist:"",delayed:false},
+  {id:45,title:"Write down endnote access and guide update",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"",checklist:"",delayed:false},
+  {id:46,title:"Create Branding \"Kit\"",bucket:"Ad hoc",status:"Not started",prio:"High",assignees:["Gaia Zavaroni","Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:47,title:"Revise Brand Logo and Send to Hagen",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:48,title:"Gain access to Website and Typo3",bucket:"Ad hoc",status:"Completed",prio:"High",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:49,title:"Upload YouTube videos",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Freja Juul Knudsen"],due:"",checklist:"",delayed:false},
+  {id:50,title:"Create YouTube shorts and YT strategies",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:51,title:"Create Social Media Posts for March",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:52,title:"Create a Communication Plan",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Sereena Yeghiazarian","Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:53,title:"Federica (Ep. 8?)",bucket:"Season 2 (Editing)",status:"Not started",prio:"Medium",assignees:[],due:"",checklist:"0/8",delayed:false},
+  {id:54,title:"Noa & Merijin(?) (Ep. 6)",bucket:"Season 3 (Editing)",status:"Not started",prio:"Medium",assignees:[],due:"",checklist:"0/8",delayed:false},
+  {id:55,title:"Torange Khonsari (Ep. 7)",bucket:"Season 3 (Editing)",status:"Not started",prio:"Medium",assignees:[],due:"",checklist:"0/8",delayed:false},
+  {id:56,title:"Do Letter Template",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Gaia Zavaroni","Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:57,title:"Finish Structure for Season 4",bucket:"Ad hoc",status:"Not started",prio:"Medium",assignees:["Thais Campon Garcia","Gaia Zavaroni"],due:"",checklist:"",delayed:false},
+  {id:58,title:"Get Mails From AU People (List)",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"",checklist:"",delayed:false},
+  {id:59,title:"Torange Khonsari Guest Pack",bucket:"Ad hoc",status:"Completed",prio:"Medium",assignees:["Thais Campon Garcia"],due:"2026-04-13",checklist:"",delayed:false},
+  {id:60,title:"Katharina Pistor",bucket:"Recording Session",status:"Not started",prio:"Medium",assignees:["Gaia Zavaroni","Thais Campon Garcia"],due:"2026-05-08",checklist:"",delayed:false},
+];
+
+// ── JSONBIN CONFIG ──
+const JSONBIN_KEY = "$2a$10$l/2ch68CwZ7BMI20SpkOrOnjM8/X3dwJ1wO/pakhQXXwdQCW5Ivui";
+const JSONBIN_BASE = "https://api.jsonbin.io/v3";
+let BIN_ID = "69fb0e3036566621a82f9036"; // shared bin — do not change
+
+// ── STORAGE ──
+let tasks = [];
+let nextId = 100;
+let isSaving = false;
+
+function setLoading(msg) {
+  document.getElementById("main-view").innerHTML =
+    `<div class="empty" style="padding:3rem;">${msg}</div>`;
+}
+
+async function findOrCreateBin() {
+  return BIN_ID;
+}
+
+async function loadTasks() {
+  setLoading("⏳ Loading tasks...");
+  try {
+    BIN_ID = await findOrCreateBin();
+    const res = await fetch(`${JSONBIN_BASE}/b/${BIN_ID}/latest`, {
+      headers: { "X-Master-Key": JSONBIN_KEY }
+    });
+    const data = await res.json();
+    const record = data.record;
+    tasks = record.tasks || DEFAULT_TASKS;
+    nextId = record.nextId || (Math.max(...tasks.map(t => t.id)) + 1);
+  } catch(e) {
+    tasks = JSON.parse(JSON.stringify(DEFAULT_TASKS));
+    showToast("⚠️ Could not connect — working offline");
+  }
+  render();
+}
+
+async function saveTasks() {
+  if (!BIN_ID || isSaving) return;
+  isSaving = true;
+  try {
+    await fetch(`${JSONBIN_BASE}/b/${BIN_ID}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Master-Key": JSONBIN_KEY
+      },
+      body: JSON.stringify({ tasks, nextId })
+    });
+  } catch(e) {
+    showToast("⚠️ Save failed — check connection");
+  }
+  isSaving = false;
+}
+
+// ── STATE ──
+let currentTab = "kanban";
+let activeBucket = "all";
+let editingId = null;
+let modalAssignees = [];
+let modalChecklist = []; // [{text, done}]
+
+// ── UTILS ──
+function fmtDate(d) {
+  if (!d) return "";
+  const [y,m,dd] = d.split("-");
+  return `${dd}/${m}/${y.slice(2)}`;
+}
+function isLate(t) { return t.delayed && t.status !== "Completed"; }
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+// ── FILTERS ──
+function getFiltered() {
+  const q = (document.getElementById("search")?.value || "").toLowerCase();
+  const p = document.getElementById("filter-prio")?.value || "";
+  const s = document.getElementById("filter-status")?.value || "";
+  return tasks.filter(t =>
+    (!q || t.title.toLowerCase().includes(q)) &&
+    (!p || t.prio === p) &&
+    (!s || t.status === s) &&
+    (activeBucket === "all" || t.bucket === activeBucket)
+  );
+}
+
+// ── SUMMARY ──
+function renderSummary(list) {
+  const total = list.length;
+  const done = list.filter(t => t.status === "Completed").length;
+  const inprog = list.filter(t => t.status === "In progress").length;
+  const late = list.filter(t => isLate(t)).length;
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById("summary-area").innerHTML = `
+    <div class="stat"><div class="stat-label">Total</div><div class="stat-num">${total}</div></div>
+    <div class="stat"><div class="stat-label">Completed</div><div class="stat-num green">${done}</div></div>
+    <div class="stat"><div class="stat-label">In progress</div><div class="stat-num blue">${inprog}</div></div>
+    <div class="stat"><div class="stat-label">Delayed</div><div class="stat-num orange">${late}</div></div>
+    <div class="stat"><div class="stat-label">% done</div><div class="stat-num">${pct}%</div></div>
+  `;
+}
+
+// ── BUCKET TABS ──
+function renderBucketTabs() {
+  const tabs = document.getElementById("bucket-tabs");
+  tabs.innerHTML = `<button class="bucket-tab ${activeBucket==='all'?'active':''}" onclick="setBucket('all')">All</button>` +
+    BUCKETS.map(b => `<button class="bucket-tab ${activeBucket===b?'active':''}" onclick="setBucket('${b.replace(/'/g,"\\'")}')"> ${b}</button>`).join("");
+}
+function setBucket(b) { activeBucket = b; render(); }
+
+// ── AVATARS ──
+function avatarsHtml(assignees) {
+  return assignees.slice(0,3).map(a =>
+    `<span class="avatar ${avClass(a)}" title="${a}">${initials(a)}</span>`
+  ).join("") + (assignees.length > 3 ? `<span class="avatar av-0">+${assignees.length-3}</span>` : "");
+}
+
+// ── CHECKLIST HELPERS ──
+function checklistFromString(str) {
+  // Legacy format "3/8" → generate empty items
+  if (!str) return [];
+  if (typeof str === 'string' && str.includes('/')) {
+    const [done, total] = str.split('/').map(Number);
+    if (!isNaN(done) && !isNaN(total) && total > 0) {
+      return Array.from({length: total}, (_, i) => ({text: `Item ${i+1}`, done: i < done}));
+    }
+  }
+  return [];
+}
+
+function checklistToString(items) {
+  if (!items || items.length === 0) return "";
+  const done = items.filter(i => i.done).length;
+  return `${done}/${items.length}`;
+}
+
+// ── CARD ──
+function cardHtml(t) {
+  const statusCls = "s-" + t.status.replace(/ /g,"-");
+  const prioCls = "prio-" + t.prio;
+  const late = isLate(t);
+  return `<div class="card" onclick="openEdit(${t.id})">
+    <div class="card-title">${t.title}</div>
+    <div class="card-footer">
+      <span class="badge ${statusCls}">${t.status}</span>
+      <span class="badge ${prioCls}">${t.prio}</span>
+      ${t.checklist ? `<span class="checklist-badge">☑ ${t.checklist}</span>` : ""}
+      ${t.due ? `<span class="due-badge ${late?'due-late':''}">📅 ${fmtDate(t.due)}</span>` : ""}
+      ${avatarsHtml(t.assignees)}
+    </div>
+  </div>`;
+}
+
+// ── KANBAN ──
+function renderKanban(list) {
+  let html = '';
+  if (activeBucket === "all") {
+    const byBucket = {};
+    BUCKETS.forEach(b => byBucket[b] = list.filter(t => t.bucket === b));
+    html = `<div class="kanban-wrap"><div style="display:grid;grid-template-columns:repeat(${BUCKETS.length},260px);gap:12px;min-width:max-content;">`;
+    BUCKETS.forEach(b => {
+      const bTasks = byBucket[b];
+      html += `<div class="col"><div class="col-header"><span class="col-title">${b}</span><span class="col-count">${bTasks.length}</span></div>`;
+      if (bTasks.length === 0) html += `<div class="empty">No tasks</div>`;
+      bTasks.forEach(t => html += cardHtml(t));
+      html += `</div>`;
+    });
+  } else {
+    const byStatus = {"Not started":[],"In progress":[],"Completed":[]};
+    list.forEach(t => { if (byStatus[t.status]) byStatus[t.status].push(t); });
+    html = `<div class="kanban-wrap"><div style="display:grid;grid-template-columns:repeat(3,260px);gap:12px;min-width:max-content;">`;
+    ["Not started","In progress","Completed"].forEach(s => {
+      html += `<div class="col"><div class="col-header"><span class="col-title">${s}</span><span class="col-count">${byStatus[s].length}</span></div>`;
+      if (byStatus[s].length === 0) html += `<div class="empty">No tasks</div>`;
+      byStatus[s].forEach(t => html += cardHtml(t));
+      html += `</div>`;
+    });
+  }
+  html += "</div></div>";
+  return html;
+}
+
+// ── LIST ──
+function renderList(list) {
+  let html = `<div class="list-wrap"><table class="list-table">
+    <thead><tr>
+      <th style="width:30%">Task</th><th style="width:14%">Bucket</th>
+      <th style="width:10%">Status</th><th style="width:9%">Priority</th>
+      <th style="width:11%">Assigned to</th><th style="width:9%">Due</th>
+      <th style="width:17%">Progress</th>
+    </tr></thead><tbody>`;
+  if (list.length === 0) html += `<tr><td colspan="7" class="empty">No tasks found</td></tr>`;
+  list.forEach(t => {
+    const pct = PROG[t.status] ?? 0;
+    const statusCls = "s-" + t.status.replace(/ /g,"-");
+    const prioCls = "prio-" + t.prio;
+    const fillCls = "p-fill-" + t.status.replace(/ /g,"-");
+    const late = isLate(t);
+    html += `<tr onclick="openEdit(${t.id})">
+      <td><div class="task-name">${t.title}</div></td>
+      <td><span class="bucket-badge">${t.bucket}</span></td>
+      <td><span class="badge ${statusCls}">${t.status}</span></td>
+      <td><span class="badge ${prioCls}">${t.prio}</span></td>
+      <td style="display:flex;gap:3px;flex-wrap:wrap;padding-top:9px;">${avatarsHtml(t.assignees) || '<span style="color:var(--text3);font-size:12px;">—</span>'}</td>
+      <td><span class="${late?'due-late':''}" style="font-size:12px;color:var(--text3);">${t.due ? fmtDate(t.due) : "—"}</span></td>
+      <td><div class="prog-wrap"><div class="prog-bar"><div class="prog-fill ${fillCls}" style="width:${pct}%"></div></div><span class="prog-label">${pct}%</span></div></td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+  return html;
+}
+
+// ── SWITCH TAB ──
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll(".tab").forEach((el, i) => {
+    el.classList.toggle("active", (i === 0 && tab === "kanban") || (i === 1 && tab === "list"));
+  });
+  render();
+}
+
+// ── RENDER ──
+function render() {
+  const list = getFiltered();
+  renderSummary(list);
+  renderBucketTabs();
+  document.getElementById("main-view").innerHTML =
+    currentTab === "kanban" ? renderKanban(list) : renderList(list);
+}
+
+// ── MODAL ──
+function openEdit(id) {
+  const t = tasks.find(t => t.id === id);
+  if (!t) return;
+  editingId = id;
+  modalAssignees = [...t.assignees];
+  modalChecklist = t.checklistItems ? JSON.parse(JSON.stringify(t.checklistItems))
+                   : checklistFromString(t.checklist);
+
+  document.getElementById("m-title").value = t.title;
+  autoResize(document.getElementById("m-title"));
+  document.getElementById("m-status").value = t.status;
+  document.getElementById("m-prio").value = t.prio;
+  document.getElementById("m-bucket").value = t.bucket;
+  document.getElementById("m-due").value = t.due || "";
+  document.getElementById("btn-delete").style.display = "";
+
+  const del = document.getElementById("m-delayed");
+  del.classList.toggle("on", !!t.delayed);
+  document.getElementById("m-delayed-label").textContent = t.delayed ? "Yes" : "No";
+
+  renderAssigneeChips();
+  renderChecklistItems();
+  document.getElementById("modal-overlay").classList.add("open");
+}
+
+function openNew() {
+  editingId = null;
+  modalAssignees = [];
+  modalChecklist = [];
+  document.getElementById("m-title").value = "";
+  document.getElementById("m-status").value = "Not started";
+  document.getElementById("m-prio").value = "Medium";
+  document.getElementById("m-bucket").value = activeBucket !== "all" ? activeBucket : "Ad hoc";
+  document.getElementById("m-due").value = "";
+  document.getElementById("btn-delete").style.display = "none";
+  const del = document.getElementById("m-delayed");
+  del.classList.remove("on");
+  document.getElementById("m-delayed-label").textContent = "No";
+  renderAssigneeChips();
+  renderChecklistItems();
+  document.getElementById("modal-overlay").classList.add("open");
+  setTimeout(() => document.getElementById("m-title").focus(), 150);
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.remove("open");
+  editingId = null;
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById("modal-overlay")) closeModal();
+}
+
+function saveTask() {
+  const title = document.getElementById("m-title").value.trim();
+  if (!title) { document.getElementById("m-title").focus(); return; }
+
+  // Sync any edited text in checklist items
+  document.querySelectorAll('.checklist-item-text').forEach((el, i) => {
+    if (modalChecklist[i]) modalChecklist[i].text = el.value.trim() || el.value;
+  });
+
+  const updated = {
+    title,
+    status: document.getElementById("m-status").value,
+    prio: document.getElementById("m-prio").value,
+    bucket: document.getElementById("m-bucket").value,
+    due: document.getElementById("m-due").value,
+    checklist: checklistToString(modalChecklist),
+    checklistItems: JSON.parse(JSON.stringify(modalChecklist)),
+    delayed: document.getElementById("m-delayed").classList.contains("on"),
+    assignees: [...modalAssignees],
+  };
+
+  if (editingId !== null) {
+    const idx = tasks.findIndex(t => t.id === editingId);
+    if (idx !== -1) tasks[idx] = { ...tasks[idx], ...updated };
+    showToast("💾 Saving...");
+  } else {
+    tasks.push({ id: nextId++, ...updated });
+    showToast("💾 Saving...");
+  }
+
+  saveTasks().then(() => showToast("✓ Saved for everyone"));
+  closeModal();
+  render();
+}
+
+function deleteTask() {
+  if (editingId === null) return;
+  if (!confirm("Delete this task?")) return;
+  tasks = tasks.filter(t => t.id !== editingId);
+  saveTasks().then(() => showToast("Task deleted"));
+  closeModal();
+  render();
+}
+
+// ── CHECKLIST ──
+function renderChecklistItems() {
+  const wrap = document.getElementById("m-checklist-items");
+  const bar = document.getElementById("m-checklist-bar");
+  const pct = document.getElementById("m-checklist-pct");
+  const total = modalChecklist.length;
+  const done = modalChecklist.filter(i => i.done).length;
+  const p = total ? Math.round(done/total*100) : 0;
+  bar.style.width = p + "%";
+  pct.textContent = total ? `${done}/${total}` : "";
+
+  wrap.innerHTML = modalChecklist.map((item, idx) =>
+    `<div class="checklist-item ${item.done ? 'done-item' : ''}" data-idx="${idx}">
+      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="checklistToggle(${idx})" />
+      <input type="text" class="checklist-item-text" value="${item.text.replace(/"/g,'&quot;')}"
+        onblur="checklistRename(${idx}, this.value)"
+        onkeydown="if(event.key==='Enter'){this.blur();}" />
+      <button class="checklist-item-rm" onclick="checklistRemove(${idx})" title="Remove">✕</button>
+    </div>`
+  ).join("");
+  document.getElementById("m-checklist-new").value = "";
+}
+
+function checklistAdd() {
+  const inp = document.getElementById("m-checklist-new");
+  const text = inp.value.trim();
+  if (!text) return;
+  modalChecklist.push({text, done: false});
+  inp.value = "";
+  renderChecklistItems();
+  inp.focus();
+}
+
+function checklistAddKey(e) {
+  if (e.key === "Enter") { e.preventDefault(); checklistAdd(); }
+}
+
+function checklistToggle(idx) {
+  modalChecklist[idx].done = !modalChecklist[idx].done;
+  renderChecklistItems();
+}
+
+function checklistRename(idx, val) {
+  if (modalChecklist[idx]) modalChecklist[idx].text = val.trim() || modalChecklist[idx].text;
+}
+
+function checklistRemove(idx) {
+  modalChecklist.splice(idx, 1);
+  renderChecklistItems();
+}
+
+// ── ASSIGNEES ──
+function renderAssigneeChips() {
+  const wrap = document.getElementById("m-assignees-chips");
+  wrap.innerHTML = modalAssignees.map(a =>
+    `<span class="assignee-chip">
+      <span class="avatar ${avClass(a)}" style="width:18px;height:18px;font-size:7px;">${initials(a)}</span>
+      ${a}
+      <button class="rm" onclick="removeAssignee('${a.replace(/'/g,"\\'")}')">✕</button>
+    </span>`
+  ).join("");
+}
+
+function addAssignee() {
+  const sel = document.getElementById("m-assignee-pick");
+  const name = sel.value;
+  if (!name || modalAssignees.includes(name)) { sel.value = ""; return; }
+  modalAssignees.push(name);
+  sel.value = "";
+  renderAssigneeChips();
+}
+
+function removeAssignee(name) {
+  modalAssignees = modalAssignees.filter(a => a !== name);
+  renderAssigneeChips();
+}
+
+// ── DELAYED TOGGLE ──
+function toggleDelayed() {
+  const el = document.getElementById("m-delayed");
+  el.classList.toggle("on");
+  document.getElementById("m-delayed-label").textContent = el.classList.contains("on") ? "Yes" : "No";
+}
+
+// ── AUTO RESIZE TEXTAREA ──
+function autoResize(el) {
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+}
+
+// ── ESC KEY ──
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+// ── AUTO REFRESH every 30s (skip if modal is open) ──
+setInterval(() => {
+  const modalOpen = document.getElementById("modal-overlay").classList.contains("open");
+  if (!modalOpen) loadTasks();
+}, 30000);
+
+// ── INIT ──
+loadTasks();
+</script>
+</body>
+</html>
